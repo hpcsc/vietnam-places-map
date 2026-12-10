@@ -5,7 +5,7 @@ Hanoi, 36 on Phu Quoc and 146 in Ho Chi Minh City. Each place has the street
 address or venue from the source sheet, a link to Google Maps and a link to the
 post it came from.
 
-The page is live at **https://hpcsc.github.io/vietnam-places-map/**.
+The page is live at **https://vietnam.pnguyen.au/**.
 
 It is one self-contained HTML file: all places are embedded as JSON, so it also
 works when opened straight from disk.
@@ -44,6 +44,9 @@ The tiles come from Esri's cached services: `World_Street_Map` in light mode and
 `Canvas/World_Dark_Gray_Base` in dark mode. They need no API key and no referer,
 so the page works opened from disk. CARTO's raster tiles were dropped because
 they started requiring a key on 25 September 2026.
+
+See [docs/basemaps.md](docs/basemaps.md) for the comparison with the other free
+providers, the reason for the raster choice, and the steps to change provider.
 
 ## Deploy
 
