@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vietnam Places Map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+:root {
+  --bg: #f5f7fa; --surface: #ffffff; --fg: #1a2130; --muted: #5a6476; --line: #cbd2dd;
+  --accent: #2d5fd6; --chip-bg: #eef1f6; --mark: #b45309;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --g-food: #2b8a3e; --g-attraction: #d9480f; --g-shop: #1864ab; --g-stay: #6741d9; --g-other: #5c6570;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #10141b; --surface: #1a202b; --fg: #e4e8ef; --muted: #9aa4b6; --line: #364052;
+          --accent: #7ea4ff; --chip-bg: #242c3a; --mark: #fb923c;
+          --g-food: #4ade80; --g-attraction: #fb923c; --g-shop: #60a5fa; --g-stay: #b197fc; --g-other: #94a3b8; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--sans); font-size: 15px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+
+#app { display: flex; height: 100dvh; overflow: hidden; }
+
+/* ---------- panel ---------- */
+#panel {
+  width: 384px; flex: 0 0 384px; display: flex; flex-direction: column;
+  background: var(--surface); border-right: 1px solid var(--line); min-height: 0;
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.panel-head { padding: 20px 20px 14px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); }
+.site { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .02em; color: var(--muted); }
+h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
+.lede { margin: 0; font-size: 13px; color: var(--muted); }
+
+.controls { padding: 14px 20px; display: grid; gap: 12px; border-bottom: 1px solid var(--line); }
+.search { position: relative; }
+.search input {
+  width: 100%; padding: 9px 30px 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--fg); font: 14px var(--sans);
+}
+.search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.search input::placeholder { color: var(--muted); }
+.search kbd {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line);
+  border-radius: 4px; padding: 0 4px; background: var(--surface); pointer-events: none;
+}
+.cities { display: flex; flex-wrap: wrap; gap: 4px; }
+.cities button {
+  border: 1px solid var(--line); background: var(--bg); border-radius: 999px;
+  padding: 3px 10px; font-size: 12.5px; color: var(--muted); cursor: pointer;
+}
+.cities button[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cities .n { font-family: var(--mono); font-size: 11px; opacity: .75; margin-left: 3px; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.filters button {
+  display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); border-radius: 6px;
+  padding: 3px 8px; font-size: 12px; color: var(--muted);
+}
+.filters button[aria-pressed="true"] { color: var(--fg); border-color: currentColor; }
+.filters .swatch { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.filters button[aria-pressed="false"] .swatch { background: transparent; border: 1.5px solid currentColor; }
+
+.key { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11.5px; color: var(--muted); }
+.key .k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.key .k.ring { background: transparent; border: 1.5px dashed var(--muted); margin-left: 8px; }
+.toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.toggle input { accent-color: var(--accent); margin: 0; }
+
+/* ---------- list ---------- */
+.list-meta {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  padding: 9px 20px 0; font-size: 12px; color: var(--muted); font-family: var(--mono);
+}
+#list { list-style: none; margin: 0; padding: 6px 8px 24px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+#list li { margin: 0; }
+.place {
+  display: grid; grid-template-columns: 10px 1fr; gap: 9px; align-items: start;
+  width: 100%; text-align: left; background: none; border: 0; border-radius: 8px;
+  padding: 7px 9px; cursor: pointer;
+}
+.place:hover, .place:focus-visible { background: var(--chip-bg); outline: none; }
+.place.off { cursor: default; }
+.place.off:hover { background: none; }
+.place .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: currentColor; }
+.place .dot.area { background: transparent; border: 1.5px dashed currentColor; }
+.place .dot.off { background: transparent; border: 1.5px dotted currentColor; opacity: .55; }
+.place .name { font-size: 13.5px; line-height: 1.35; }
+.place .where { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-top: 1px; }
+.group-head {
+  display: flex; justify-content: space-between; gap: 8px;
+  font: 600 10.5px var(--mono); letter-spacing: .05em; text-transform: uppercase;
+  color: var(--muted); padding: 12px 9px 3px; list-style: none;
+}
+.group-head .n { font-weight: 400; opacity: .7; }
+.city-head {
+  font: 600 13px var(--sans); color: var(--fg); list-style: none;
+  padding: 18px 9px 2px; margin-top: 4px; border-top: 1px solid var(--line);
+}
+.city-head:first-child { border-top: 0; padding-top: 6px; }
+.empty { padding: 24px 20px; color: var(--muted); font-size: 13px; }
+
+/* ---------- map ---------- */
+#mapwrap { position: relative; flex: 1 1 auto; min-width: 0; }
+#map { position: absolute; inset: 0; background: var(--bg); }
+.leaflet-container { font: 13px var(--sans); background: var(--bg); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--fg); box-shadow: 0 6px 24px rgba(0,0,0,.22); }
+.leaflet-popup-content { margin: 12px 14px; width: 252px; }
+.pop h2 { margin: 0 0 3px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.pop .cat { display: inline-flex; align-items: center; gap: 5px; font: 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 7px; }
+.pop .cat .swatch { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pop p { margin: 0 0 9px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.pop .approx { color: var(--mark); border: 1px dashed currentColor; border-radius: 4px; padding: 0 4px; font: 10.5px var(--mono); text-transform: uppercase; }
+.pop .hint { font: 11px var(--mono); color: var(--muted); }
+.pop .links { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; }
+.pop a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.pop a:hover { border-bottom-color: var(--accent); }
+
+.map-tools { position: absolute; z-index: 500; right: 12px; top: 12px; display: flex; gap: 6px; }
+.map-tools button {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 7px;
+  padding: 6px 10px; font-size: 12.5px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12);
+}
+.map-tools button:hover { border-color: var(--accent); }
+
+.pin {
+  display: block; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--pin); border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(0,0,0,.45);
+}
+.pin.area { width: 12px; height: 12px; margin: 1px; background: transparent; border: 2px dashed var(--pin); }
+.pin.active { box-shadow: 0 0 0 5px color-mix(in srgb, var(--pin) 45%, transparent); }
+
+.marker-cluster { background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 50%; }
+.marker-cluster div {
+  background: var(--surface); color: var(--fg); border: 1px solid var(--accent);
+  font: 600 11px var(--mono); width: 100%; height: 100%; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.marker-cluster span { line-height: 1; }
+
+#open-panel { display: none; }
+
+/* ---------- small screens ---------- */
+@media (max-width: 780px) {
+  #app { display: block; }
+  #mapwrap { position: fixed; inset: 0; }
+  #panel {
+    position: fixed; z-index: 1200; inset: 0 0 0 0; width: auto; flex-basis: auto;
+    border-right: 0; max-height: 74dvh; top: auto; border-top: 1px solid var(--line);
+    border-radius: 16px 16px 0 0; box-shadow: 0 -8px 32px rgba(0,0,0,.25);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transition: transform .22s ease;
+  }
+  #panel.collapsed { transform: translateY(100%); }
+  .panel-head { padding: 14px 16px 10px; }
+  h1 { font-size: 18px; }
+  .controls { padding: 10px 16px; }
+  .list-meta { padding-inline: 16px; }
+  #open-panel {
+    display: block; position: absolute; z-index: 1100; left: 50%; transform: translateX(-50%);
+    bottom: max(14px, env(safe-area-inset-bottom, 0px)); border: 1px solid var(--line);
+    background: var(--surface); border-radius: 999px; padding: 8px 16px; font-size: 13px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.2); cursor: pointer;
+  }
+  .map-tools { top: 10px; right: 10px; }
+}
+@media print { #panel, .map-tools, .pin {
+  display: block; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--pin); border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(0,0,0,.45);
+}
+.pin.area { width: 12px; height: 12px; margin: 1px; background: transparent; border: 2px dashed var(--pin); }
+.pin.active { box-shadow: 0 0 0 5px color-mix(in srgb, var(--pin) 45%, transparent); }
+
+.marker-cluster { background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 50%; }
+.marker-cluster div {
+  background: var(--surface); color: var(--fg); border: 1px solid var(--accent);
+  font: 600 11px var(--mono); width: 100%; height: 100%; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.marker-cluster span { line-height: 1; }
+
+#open-panel { display: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel" aria-label="Places">
+    <div class="panel-head">
+      <p class="site">vietnam-places-map</p>
+      <h1>Places to visit in Vietnam</h1>
+      <p class="lede" id="lede"></p>
+    </div>
+
+    <div class="controls">
+      <div class="search">
+        <input id="q" type="search" placeholder="Search a name, street or area" aria-label="Search places" autocomplete="off">
+        <kbd>/</kbd>
+      </div>
+      <nav class="cities" id="cities" aria-label="City"></nav>
+      <div class="filters" id="filters" aria-label="Category"></div>
+      <label class="toggle">
+        <input type="checkbox" id="precise-only">
+        <span>Only pins with a street address or venue</span>
+      </label>
+      <p class="key"><span class="k"></span>address or venue<span class="k ring"></span>neighbourhood only</p>
+    </div>
+
+    <div class="list-meta"><span id="shown"></span><span id="approx-note"></span></div>
+    <ul id="list"></ul>
+  </aside>
+
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div class="map-tools">
+      <button id="fit-all" type="button">Fit the view</button>
+    </div>
+    <button id="open-panel" type="button" aria-controls="panel">Browse the list</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script id="places-data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+
+  const PLACES = JSON.parse(document.getElementById("places-data").textContent);
+  const CITY_ORDER = ["Sapa", "Hanoi", "Phu Quoc", "Ho Chi Minh City"];
+  const SHORT_CITY = { "Ho Chi Minh City": "Saigon", "Phu Quoc": "Phu Quoc", "Sapa": "Sapa", "Hanoi": "Hanoi" };
+  const UNMAPPED = "No location in the source";
+
+  const GROUPS = [
+    { key: "Food", label: "Food & drink", css: "--g-food" },
+    { key: "Attraction", label: "Attraction", css: "--g-attraction" },
+    { key: "Shop", label: "Shop", css: "--g-shop" },
+    { key: "Accommodation", label: "Stay", css: "--g-stay" },
+    { key: "Other", label: "Other", css: "--g-other" }
+  ];
+
+  const groupOf = place => {
+    const head = place.category.split(" - ")[0];
+    return GROUPS.some(group => group.key === head) ? head : "Other";
+  };
+
+  const state = { city: "All", groups: new Set(GROUPS.map(g => g.key)), query: "", preciseOnly: false };
+
+  /* ---------- colours, read from the stylesheet ---------- */
+
+  function readPalette() {
+    const probe = document.createElement("span");
+    document.body.append(probe);
+    const palette = {};
+    GROUPS.forEach(group => {
+      probe.style.color = `var(${group.css})`;
+      palette[group.key] = getComputedStyle(probe).color;
+    });
+    probe.remove();
+    return palette;
+  }
+  const palette = readPalette();
+
+  /* ---------- data prep ---------- */
+
+  // A place that only knows its neighbourhood lands on the neighbourhood centre,
+  // which stacks dozens on one point. Fan those out on a fixed spiral so each
+  // stays clickable; the popup marks them approximate. Places with no location
+  // at all are listed but stay off the map.
+  const spiralCounters = new Map();
+  const withPin = PLACES.map(place => {
+    const mapped = place.tier !== "none";
+    const exact = place.tier !== "area" && place.tier !== "none";
+    let lat = place.lat;
+    let lon = place.lon;
+    if (mapped && !exact) {
+      const key = place.city + "|" + place.nearby_group;
+      const index = spiralCounters.get(key) || 0;
+      spiralCounters.set(key, index + 1);
+      const angle = index * 2.399963;
+      const radius = 0.00075 * Math.sqrt(index + 1);
+      lat += radius * Math.sin(angle);
+      lon += radius * Math.cos(angle);
+    }
+    const group = groupOf(place);
+    return { ...place, mapped, exact, group, color: palette[group], pinLat: lat, pinLon: lon };
+  });
+
+  const total = withPin.length;
+  const exactCount = withPin.filter(place => place.exact).length;
+  const approxCount = withPin.filter(place => place.mapped && !place.exact).length;
+  const offMapCount = total - exactCount - approxCount;
+
+  document.getElementById("lede").textContent =
+    `${total} places from your saved posts. ${exactCount} sit on a street address or ` +
+    `venue, ${approxCount} only on their neighbourhood, and ${offMapCount} name no ` +
+    `location at all — those are listed but not pinned.`;
+  document.getElementById("approx-note").textContent = `${approxCount} approximate`;
+
+  /* ---------- city tabs ---------- */
+
+  const cityCounts = {};
+  withPin.forEach(place => { cityCounts[place.city] = (cityCounts[place.city] || 0) + 1; });
+
+  const cityNav = document.getElementById("cities");
+  const cityButtons = new Map();
+  const cityTabs = [["All", total], ...CITY_ORDER.map(city => [city, cityCounts[city] || 0])];
+  if (offMapCount) cityTabs.push([UNMAPPED, offMapCount]);
+
+  cityTabs.forEach(([city, count]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(city === state.city));
+    const label = city === "All" ? "All" : (SHORT_CITY[city] || "No location");
+    button.innerHTML = `${label}<span class="n">${count}</span>`;
+    button.title = city;
+    button.addEventListener("click", () => {
+      state.city = city;
+      cityButtons.forEach((other, key) => other.setAttribute("aria-pressed", String(key === city)));
+      render();
+      zoomToCity(city);
+    });
+    cityButtons.set(city, button);
+    cityNav.append(button);
+  });
+
+  /* ---------- category filters ---------- */
+
+  const groupCounts = {};
+  withPin.forEach(place => { groupCounts[place.group] = (groupCounts[place.group] || 0) + 1; });
+
+  const filterNav = document.getElementById("filters");
+  GROUPS.forEach(group => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.style.color = `var(${group.css})`;
+    button.setAttribute("aria-pressed", "true");
+    button.innerHTML = `<span class="swatch"></span>${group.label}<span class="n">${groupCounts[group.key] || 0}</span>`;
+    button.addEventListener("click", () => {
+      if (state.groups.has(group.key)) state.groups.delete(group.key);
+      else state.groups.add(group.key);
+      button.setAttribute("aria-pressed", String(state.groups.has(group.key)));
+      render();
+    });
+    filterNav.append(button);
+  });
+
+  document.getElementById("precise-only").addEventListener("change", event => {
+    state.preciseOnly = event.target.checked;
+    render();
+  });
+
+  /* ---------- search ---------- */
+
+  const searchInput = document.getElementById("q");
+  const plain = text => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  const aliases = { Sapa: "sa pa", "Ho Chi Minh City": "saigon hcmc tphcm", Hanoi: "ha noi" };
+  const haystack = new Map(withPin.map(place => [
+    place,
+    plain([place.name, place.address, place.nearby_group, place.category, place.city,
+           aliases[place.city] || ""].join(" "))
+  ]));
+
+  // Short words must stand alone ("mi" should not match "Minh"); longer words
+  // match as a prefix so "cafe" finds "Cafes".
+  const matches = (text, query) => query.split(/\s+/).filter(Boolean).every(token => {
+    const words = text.split(/\s+/);
+    return token.length < 4 ? words.includes(token) : words.some(word => word.startsWith(token));
+  });
+
+  searchInput.addEventListener("input", () => {
+    state.query = plain(searchInput.value.trim());
+    render();
+  });
+  searchInput.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      searchInput.value = "";
+      state.query = "";
+      render();
+      searchInput.blur();
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "/" && document.activeElement !== searchInput && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      searchInput.focus();
+    }
+  });
+
+  /* ---------- map ---------- */
+
+  const map = L.map("map", { zoomControl: false }).setView([16.0, 106.0], 5);
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+
+  const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+  const basemapUrl = dark => dark
+    ? "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+    : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+  // Esri's cached tiles need no key and no referer, so the page works from file://.
+  function addBasemap(dark) {
+    return L.tileLayer(basemapUrl(dark), {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+  }
+  let basemap = addBasemap(scheme.matches);
+  scheme.addEventListener("change", event => {
+    map.removeLayer(basemap);
+    basemap = addBasemap(event.matches);
+  });
+
+  const layer = L.markerClusterGroup({
+    maxClusterRadius: 46,
+    disableClusteringAtZoom: 15,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false
+  }).addTo(map);
+  const markers = new Map();
+  let activePlace = null;
+
+  const escapeHtml = value => String(value).replace(/[&<>"']/g,
+    ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+  function popupHtml(place) {
+    const mapsQuery = encodeURIComponent(`${place.name}, ${place.city}, Vietnam`);
+    const badge = place.exact
+      ? (place.tier === "name" ? '<br><span class="hint">pinned by venue name</span>' : "")
+      : '<br><span class="approx">Approximate area</span>';
+    return `<div class="pop">
+      <h2>${escapeHtml(place.name)}</h2>
+      <span class="cat" style="color:${place.color}"><span class="swatch"></span>${escapeHtml(place.category)}</span>
+      <p>${escapeHtml(place.address)}${badge}</p>
+      <div class="links">
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=${mapsQuery}" target="_blank" rel="noopener">Google Maps</a>
+        <a href="${escapeHtml(place.source_post_url)}" target="_blank" rel="noopener">Source post</a>
+      </div>
+    </div>`;
+  }
+
+  function makeMarker(place) {
+    const icon = L.divIcon({
+      className: "pin-wrap",
+      html: `<span class="pin${place.exact ? "" : " area"}" style="--pin:${place.color}"></span>`,
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+    const marker = L.marker([place.pinLat, place.pinLon], { icon, title: place.name });
+    marker.bindPopup(popupHtml(place), { autoPanPadding: [24, 24] });
+    marker.on("click", () => highlight(place));
+    return marker;
+  }
+
+  const pinElement = place => {
+    const marker = markers.get(place);
+    return marker && marker.getElement() ? marker.getElement().querySelector(".pin") : null;
+  };
+
+  function highlight(place) {
+    const previous = activePlace && pinElement(activePlace);
+    if (previous) previous.classList.remove("active");
+    activePlace = place;
+    const element = pinElement(place);
+    if (element) element.classList.add("active");
+  }
+
+  function focusPlace(place) {
+    if (!place.mapped) return;
+    const marker = markers.get(place);
+    if (!marker) return;
+    if (window.matchMedia("(max-width: 780px)").matches) collapsePanel(true);
+
+    // A pin inside a cluster has no element and no popup anchor until the map
+    // zooms past disableClusteringAtZoom, so open the popup after the move.
+    const open = () => { highlight(place); marker.openPopup(); };
+    const target = Math.max(map.getZoom(), 16);
+    map.flyTo([place.pinLat, place.pinLon], target, { duration: 0.6 });
+    if (map.getZoom() === target && map.getCenter().equals(marker.getLatLng())) open();
+    else map.once("moveend", open);
+  }
+
+  function fit(list) {
+    const pinned = list.filter(place => place.mapped);
+    if (!pinned.length) return;
+    if (pinned.length === 1) {
+      map.setView([pinned[0].pinLat, pinned[0].pinLon], 15);
+      return;
+    }
+    map.fitBounds(
+      L.latLngBounds(pinned.map(place => [place.pinLat, place.pinLon])),
+      { padding: [45, 45], maxZoom: 15 }
+    );
+  }
+
+  /* ---------- list ---------- */
+
+  const listEl = document.getElementById("list");
+  const shownEl = document.getElementById("shown");
+  let current = [];
+
+  function visible() {
+    return withPin.filter(place => {
+      if (state.city === UNMAPPED) {
+        if (place.mapped) return false;
+      } else if (state.city !== "All" && place.city !== state.city) {
+        return false;
+      }
+      if (!state.groups.has(place.group)) return false;
+      if (state.preciseOnly && !place.exact) return false;
+      if (state.query && !matches(haystack.get(place), state.query)) return false;
+      return true;
+    });
+  }
+
+  function render() {
+    current = visible();
+    shownEl.textContent = `${current.length} of ${total} places`;
+
+    layer.clearLayers();
+    markers.clear();
+    activePlace = null;
+
+    current.forEach(place => {
+      if (!place.mapped) return;
+      const marker = makeMarker(place);
+      marker.addTo(layer);
+      markers.set(place, marker);
+    });
+
+    listEl.textContent = "";
+    if (!current.length) {
+      const empty = document.createElement("li");
+      empty.className = "empty";
+      empty.textContent = "No place matches these filters.";
+      listEl.append(empty);
+      return;
+    }
+
+    const groups = new Map();
+    current.forEach(place => {
+      const key = place.city + "|" + place.nearby_group;
+      if (!groups.has(key)) groups.set(key, { city: place.city, group: place.nearby_group, items: [] });
+      groups.get(key).items.push(place);
+    });
+
+    const cityRank = city => {
+      const index = CITY_ORDER.indexOf(city);
+      return index === -1 ? CITY_ORDER.length : index;
+    };
+    const ordered = [...groups.values()].sort((a, b) =>
+      cityRank(a.city) - cityRank(b.city) ||
+      a.group.localeCompare(b.group, "en", { sensitivity: "base" }));
+
+    let shownCity = null;
+    ordered.forEach(({ city, group, items }) => {
+      if (state.city === "All" && city !== shownCity) {
+        shownCity = city;
+        const cityHead = document.createElement("li");
+        cityHead.className = "city-head";
+        cityHead.textContent = SHORT_CITY[city] || city;
+        listEl.append(cityHead);
+      }
+
+      const head = document.createElement("li");
+      head.className = "group-head";
+      head.innerHTML = `${escapeHtml(group.replace(/ — /g, " · "))}<span class="n">${items.length}</span>`;
+      listEl.append(head);
+
+      items
+        .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }))
+        .forEach(place => {
+          const li = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "place" + (place.mapped ? "" : " off");
+          button.style.color = place.color;
+          const dot = place.exact ? "" : place.mapped ? " area" : " off";
+          const where = place.mapped
+            ? place.category.replace(/^Food - /, "")
+            : `${place.category.replace(/^Food - /, "")} · no location in the source`;
+          button.innerHTML = `<span class="dot${dot}"></span>
+            <span><span class="name" style="color:var(--fg)">${escapeHtml(place.name)}</span>
+            <span class="where">${escapeHtml(where)}</span></span>`;
+          if (place.mapped) button.addEventListener("click", () => focusPlace(place));
+          li.append(button);
+          listEl.append(li);
+        });
+    });
+  }
+
+  /* ---------- panel behaviour ---------- */
+
+  const panel = document.getElementById("panel");
+  const openPanel = document.getElementById("open-panel");
+
+  function collapsePanel(collapsed) {
+    panel.classList.toggle("collapsed", collapsed);
+    openPanel.hidden = !collapsed;
+  }
+  openPanel.addEventListener("click", () => collapsePanel(false));
+  if (window.matchMedia("(max-width: 780px)").matches) collapsePanel(true);
+
+  function zoomToCity(city) {
+    if (city === UNMAPPED) return;
+    const scope = city === "All" ? withPin : withPin.filter(place => place.city === city);
+    setTimeout(() => fit(scope), 30);
+  }
+
+  document.getElementById("fit-all").addEventListener("click", () => fit(current));
+
+  render();
+  fit(withPin);
+})();
+</script>
+</body>
+</html>
