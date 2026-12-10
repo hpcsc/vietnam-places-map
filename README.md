@@ -40,6 +40,9 @@ lookup in `tools/nominatim-cache.json`, so only new or edited rows hit the
 network, and it reads a different sheet when `PLACES_CSV` names one. Nominatim
 allows one request per second and the script waits to stay inside that.
 
+See [docs/build.md](docs/build.md) for the pipeline diagrams and the tier
+decision.
+
 ### Another trip
 
 1. Put the new sheet in `tools/places.csv`, with the same six columns.
