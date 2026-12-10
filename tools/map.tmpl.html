@@ -120,6 +120,28 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
 #mapwrap { position: relative; flex: 1 1 auto; min-width: 0; }
 #map { position: absolute; inset: 0; background: var(--bg); }
 .leaflet-container { font: 13px var(--sans); background: var(--bg); }
+
+/* ---------- leaflet controls ---------- */
+.leaflet-bar,
+.leaflet-touch .leaflet-bar { border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.12); overflow: hidden; }
+.leaflet-bar a { background-color: var(--surface); color: var(--fg); border-bottom-color: var(--line); }
+.leaflet-bar a:hover, .leaflet-bar a:focus { background-color: var(--surface); color: var(--accent); }
+.leaflet-bar a.leaflet-disabled { background-color: var(--bg); color: var(--muted); }
+.leaflet-touch .leaflet-bar a:first-child,
+.leaflet-bar a:first-child { border-top-left-radius: 7px; border-top-right-radius: 7px; }
+.leaflet-touch .leaflet-bar a:last-child,
+.leaflet-bar a:last-child { border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--muted); font: 10.5px/1.6 var(--mono);
+  border-top-left-radius: 6px; padding: 2px 8px;
+}
+.leaflet-control-attribution a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus { color: var(--accent); }
+.leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+.leaflet-container a.leaflet-popup-close-button:hover { color: var(--fg); }
+
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--fg); box-shadow: 0 6px 24px rgba(0,0,0,.22); }
 .leaflet-popup-content { margin: 12px 14px; width: 252px; }
 .pop h2 { margin: 0 0 3px; font-size: 15px; font-weight: 600; line-height: 1.3; }
