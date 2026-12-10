@@ -1,4 +1,4 @@
-"""Geocode the Vietnam places CSV with Nominatim, caching every lookup.
+"""Geocode the places CSV with Nominatim, caching every lookup.
 
 Writes geocoded.json: a list of rows with lat/lon/tier/resolved.
 Tiers describe how much the sheet actually pinned the place:
@@ -22,31 +22,30 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CSV_PATH = os.environ.get("PLACES_CSV", os.path.join(HERE, "places.csv"))
 CACHE_PATH = os.path.join(HERE, "nominatim-cache.json")
 OUT_PATH = os.path.join(HERE, "geocoded.json")
+CONFIG_PATH = os.environ.get("MAP_CONFIG", os.path.join(HERE, "map.config.json"))
 
-BBOX = {
-    "Sapa": (22.05, 22.60, 103.60, 104.10),
-    "Hanoi": (20.70, 21.40, 105.40, 106.20),
-    "Phu Quoc": (9.80, 10.60, 103.70, 104.30),
-    "Ho Chi Minh City": (10.30, 11.25, 106.20, 107.30),
-}
+with open(CONFIG_PATH, encoding="utf-8") as fh:
+    CONFIG = json.load(fh)
 
-CITY_CENTRE = {
-    "Sapa": (22.3364, 103.8438),
-    "Hanoi": (21.0285, 105.8542),
-    "Phu Quoc": (10.2270, 103.9640),
-    "Ho Chi Minh City": (10.7769, 106.7009),
-}
+CITIES = {city["name"]: city for city in CONFIG["cities"]}
+COUNTRY = CONFIG["country"]
+
+BBOX = {name: tuple(city["bbox"]) for name, city in CITIES.items()}
+
+CITY_CENTRE = {name: tuple(city["centre"]) for name, city in CITIES.items()}
+
+CITY_TOKENS = {name.lower(): set(city.get("tokens", [])) for name, city in CITIES.items()}
 
 NAME_STOPWORDS = {
-    "cafe", "caffe", "coffee", "ca", "phe", "restaurant", "nha", "hang", "hotel",
-    "bar", "spa", "resort", "bakery", "dessert", "house", "center", "centre",
-    "shop", "store", "garden", "beach", "villa", "bungalow", "studio", "studios",
-    "kitchen", "dining", "market", "street", "bridge", "show", "mountain",
-    "village", "tower", "museum", "bistro", "lounge", "club", "grill", "brew",
-    "branch", "saigon", "hanoi", "sapa", "phu", "quoc", "food", "drinks",
-    "tea", "teabar", "matcha", "gelato", "bake", "brunch", "night", "the",
-    "and", "walking", "view", "viewpoint", "town", "city", "lake", "area",
+    "cafe", "caffe", "coffee", "restaurant", "hotel", "bar", "spa", "resort",
+    "bakery", "dessert", "house", "center", "centre", "shop", "store", "garden",
+    "beach", "villa", "bungalow", "studio", "studios", "kitchen", "dining",
+    "market", "street", "bridge", "show", "mountain", "village", "tower",
+    "museum", "bistro", "lounge", "club", "grill", "brew", "branch", "food",
+    "drinks", "tea", "teabar", "matcha", "gelato", "bake", "brunch", "night",
+    "the", "and", "walking", "view", "viewpoint", "town", "city", "lake", "area",
 }
+NAME_STOPWORDS |= set(CONFIG.get("name_stopwords", []))
 
 GENERIC_TAIL = {
     "village", "beach", "waterfall", "bridge", "park", "market", "street",
@@ -71,13 +70,6 @@ FLOOR_PREFIX = re.compile(
 # Streets, districts and transit lines are the fallback, never the headline.
 NON_POI = {"highway", "place", "boundary", "waterway", "route", "railway"}
 ADMIN = {"place", "boundary"}
-
-CITY_TOKENS = {
-    "ho chi minh city": {"ho chi minh"},
-    "hanoi": {"ha noi"},
-    "sapa": {"sa pa", "sapa"},
-    "phu quoc": {"phu quoc"},
-}
 
 # An attraction named after a hotel is a namesake, not the attraction.
 MISMATCH = {
@@ -124,7 +116,7 @@ def http_get(url):
     """curl rather than urllib: this python has no CA bundle wired up."""
     raw = subprocess.run(
         ["curl", "-sS", "--max-time", "30", "-A",
-         "vietnam-places-map/1.0 (personal travel notes)", url],
+         CONFIG["user_agent"], url],
         capture_output=True,
         check=True,
     ).stdout
@@ -209,12 +201,7 @@ def rank(results, city, require_name=None, group=None):
     return [row for _, _, row in scored]
 
 
-CITY_ALIASES = {
-    "ho chi minh city": {"thanh pho ho chi minh", "ho chi minh city", "saigon", "sai gon"},
-    "hanoi": {"ha noi", "thanh pho ha noi", "hanoi"},
-    "sapa": {"sa pa", "sapa", "thi xa sa pa", "thanh pho sa pa"},
-    "phu quoc": {"phu quoc", "thanh pho phu quoc", "dac khu phu quoc"},
-}
+CITY_ALIASES = {name.lower(): set(city.get("names", [])) for name, city in CITIES.items()}
 
 
 def is_city_itself(city, display_name):
@@ -330,7 +317,7 @@ def geocode_row(row, cache):
     tried = set()
 
     if looks_precise(core):
-        for query in (f"{core}, Vietnam", f"{core}, {city}, Vietnam"):
+        for query in (f"{core}, {COUNTRY}", f"{core}, {city}, {COUNTRY}"):
             if query.lower() in tried:
                 continue
             tried.add(query.lower())
@@ -347,7 +334,7 @@ def geocode_row(row, cache):
 
     for variant in name_variants(name):
         candidates = []
-        for query in (f"{variant}, {city}, Vietnam", f"{variant}, Vietnam"):
+        for query in (f"{variant}, {city}, {COUNTRY}", f"{variant}, {COUNTRY}"):
             if query.lower() in tried:
                 continue
             tried.add(query.lower())
@@ -365,7 +352,7 @@ def geocode_row(row, cache):
             }
 
     for phrase in area_variants(row["nearby_group"], city):
-        for query in (f"{phrase}, {city}, Vietnam", f"{phrase}, Vietnam"):
+        for query in (f"{phrase}, {city}, {COUNTRY}", f"{phrase}, {COUNTRY}"):
             if query.lower() in tried:
                 continue
             tried.add(query.lower())

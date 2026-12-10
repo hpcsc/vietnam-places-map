@@ -25,18 +25,35 @@ hollow and fanned out on a small spiral so they stay clickable.
 
 ## Rebuild
 
-The page is generated from the geocoded rows and a template:
+The page is generated from the geocoded rows, the map config and a template:
 
 ```sh
 python3 tools/build.py site/index.html
 ```
 
-`tools/geocoded.json` holds the geocoded rows, so a rebuild makes no network
-requests. `tools/places.csv` is the source sheet. `tools/geocode.py` regenerates
-the row data from it with OpenStreetMap's Nominatim; it caches every lookup in
-`tools/nominatim-cache.json`, so only new or edited rows hit the network, and it
-reads a different sheet when `PLACES_CSV` names one. Nominatim allows one
-request per second and the script waits to stay inside that.
+`tools/map.config.json` holds everything that names the place: the page title,
+the country, the first view, and the cities with their bounds, centre and
+aliases. `tools/geocoded.json` holds the geocoded rows, so a rebuild makes no
+network requests. `tools/places.csv` is the source sheet. `tools/geocode.py`
+regenerates the row data from it with OpenStreetMap's Nominatim; it caches every
+lookup in `tools/nominatim-cache.json`, so only new or edited rows hit the
+network, and it reads a different sheet when `PLACES_CSV` names one. Nominatim
+allows one request per second and the script waits to stay inside that.
+
+### Another trip
+
+1. Put the new sheet in `tools/places.csv`, with the same six columns.
+2. Set `title`, `heading`, `site`, `country`, `user_agent` and `cities` in
+   `tools/map.config.json`. Each city needs `name`, `centre` and `bbox`, and can
+   have `short`, `tokens`, `names` and `search`. The `bbox` order is south,
+   north, west, east. `name_stopwords` holds the local words that must not
+   count as a venue name.
+3. Run `python3 tools/geocode.py`. Check the `area` and `none` rows, because a
+   new country usually needs its own `OVERRIDES` and `name_stopwords`.
+4. Run `python3 tools/build.py site/index.html`.
+
+A city in the sheet but not in the config stops the build with a message, so a
+new city cannot deploy without a tab and a centre.
 
 ## Basemap
 

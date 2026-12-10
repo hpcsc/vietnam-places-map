@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Vietnam Places Map</title>
+<title>__TITLE__</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2.5c-5.2 0-9.5 4.2-9.5 9.4 0 6.9 9.5 17.6 9.5 17.6s9.5-10.7 9.5-17.6c0-5.2-4.3-9.4-9.5-9.4z' fill='%232d5fd6'/%3E%3Ccircle cx='16' cy='12' r='3.6' fill='%23fff'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -227,8 +227,8 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
 <div id="app">
   <aside id="panel" aria-label="Places">
     <div class="panel-head">
-      <p class="site">vietnam-places-map</p>
-      <h1>Places to visit in Vietnam</h1>
+      <p class="site">__SITE__</p>
+      <h1>__HEADING__</h1>
       <p class="lede" id="lede"></p>
     </div>
 
@@ -261,14 +261,17 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script id="map-config" type="application/json">__CONFIG__</script>
 <script id="places-data" type="application/json">__DATA__</script>
 <script>
 (function () {
   "use strict";
 
+  const CONFIG = JSON.parse(document.getElementById("map-config").textContent);
   const PLACES = JSON.parse(document.getElementById("places-data").textContent);
-  const CITY_ORDER = ["Sapa", "Hanoi", "Phu Quoc", "Ho Chi Minh City"];
-  const SHORT_CITY = { "Ho Chi Minh City": "Saigon", "Phu Quoc": "Phu Quoc", "Sapa": "Sapa", "Hanoi": "Hanoi" };
+  const CITY_ORDER = CONFIG.cities.map(city => city.name);
+  const SHORT_CITY = Object.fromEntries(CONFIG.cities.map(city => [city.name, city.short || city.name]));
+  const CITY_SEARCH = Object.fromEntries(CONFIG.cities.map(city => [city.name, (city.search || []).join(" ")]));
   const UNMAPPED = "No location in the source";
 
   const GROUPS = [
@@ -394,11 +397,10 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
 
   const searchInput = document.getElementById("q");
   const plain = text => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-  const aliases = { Sapa: "sa pa", "Ho Chi Minh City": "saigon hcmc tphcm", Hanoi: "ha noi" };
   const haystack = new Map(withPin.map(place => [
     place,
     plain([place.name, place.address, place.nearby_group, place.category, place.city,
-           aliases[place.city] || ""].join(" "))
+           CITY_SEARCH[place.city] || ""].join(" "))
   ]));
 
   // Short words must stand alone ("mi" should not match "Minh"); longer words
@@ -429,7 +431,7 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
 
   /* ---------- map ---------- */
 
-  const map = L.map("map", { zoomControl: false }).setView([16.0, 106.0], 5);
+  const map = L.map("map", { zoomControl: false }).setView(CONFIG.view.center, CONFIG.view.zoom);
   L.control.zoom({ position: "bottomright" }).addTo(map);
 
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -462,7 +464,7 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
     ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
   function popupHtml(place) {
-    const mapsQuery = encodeURIComponent(`${place.name}, ${place.city}, Vietnam`);
+    const mapsQuery = encodeURIComponent(`${place.name}, ${place.city}, ${CONFIG.country}`);
     const badge = place.exact
       ? (place.tier === "name" ? '<br><span class="hint">pinned by venue name</span>' : "")
       : '<br><span class="approx">Approximate area</span>';

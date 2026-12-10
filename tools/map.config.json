@@ -1,0 +1,47 @@
+{
+  "site": "vietnam-places-map",
+  "title": "Vietnam Places Map",
+  "heading": "Places to visit in Vietnam",
+  "country": "Vietnam",
+  "user_agent": "vietnam-places-map/1.0 (personal travel notes)",
+  "view": { "center": [16.0, 106.0], "zoom": 5 },
+  "name_stopwords": ["ca", "phe", "nha", "hang", "saigon", "hanoi", "sapa", "phu", "quoc"],
+  "cities": [
+    {
+      "name": "Sapa",
+      "short": "Sapa",
+      "bbox": [22.05, 22.6, 103.6, 104.1],
+      "centre": [22.3364, 103.8438],
+      "tokens": ["sa pa", "sapa"],
+      "names": ["sa pa", "sapa", "thi xa sa pa", "thanh pho sa pa"],
+      "search": ["sa pa"]
+    },
+    {
+      "name": "Hanoi",
+      "short": "Hanoi",
+      "bbox": [20.7, 21.4, 105.4, 106.2],
+      "centre": [21.0285, 105.8542],
+      "tokens": ["ha noi"],
+      "names": ["ha noi", "thanh pho ha noi", "hanoi"],
+      "search": ["ha noi"]
+    },
+    {
+      "name": "Phu Quoc",
+      "short": "Phu Quoc",
+      "bbox": [9.8, 10.6, 103.7, 104.3],
+      "centre": [10.227, 103.964],
+      "tokens": ["phu quoc"],
+      "names": ["phu quoc", "thanh pho phu quoc", "dac khu phu quoc"],
+      "search": []
+    },
+    {
+      "name": "Ho Chi Minh City",
+      "short": "Saigon",
+      "bbox": [10.3, 11.25, 106.2, 107.3],
+      "centre": [10.7769, 106.7009],
+      "tokens": ["ho chi minh"],
+      "names": ["thanh pho ho chi minh", "ho chi minh city", "saigon", "sai gon"],
+      "search": ["saigon", "hcmc", "tphcm"]
+    }
+  ]
+}
