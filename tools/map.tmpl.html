@@ -42,13 +42,39 @@ button { font: inherit; color: inherit; }
   background: var(--surface); border-right: 1px solid var(--line); min-height: 0;
   padding-left: env(safe-area-inset-left, 0px);
 }
+.panel-grab { display: none; }
 .panel-head { padding: 20px 20px 14px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); }
+.panel-head-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .site { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .02em; color: var(--muted); }
+.panel-close {
+  display: none; border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+  border-radius: 8px; width: 32px; height: 32px; padding: 0; cursor: pointer;
+  align-items: center; justify-content: center; line-height: 0;
+}
+.panel-close:hover { border-color: var(--accent); color: var(--fg); }
 h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
 .lede { margin: 0; font-size: 13px; color: var(--muted); }
 
 .controls { padding: 14px 20px; display: grid; gap: 12px; border-bottom: 1px solid var(--line); }
 .search { position: relative; }
+.filters-bar { display: none; align-items: center; gap: 10px; min-width: 0; }
+.filters-toggle {
+  display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto;
+  border: 1px solid var(--line); background: var(--bg); border-radius: 999px;
+  padding: 5px 10px; font-size: 12.5px; color: var(--muted); cursor: pointer;
+}
+.filters-toggle:hover { border-color: var(--accent); color: var(--fg); }
+.filters-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--fg); }
+.filters-chevron {
+  width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-1px); transition: transform .15s ease;
+}
+.filters-toggle[aria-expanded="true"] .filters-chevron { transform: rotate(-135deg) translateY(-1px); }
+.filters-summary {
+  min-width: 0; flex: 1 1 auto; font-size: 12px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.filters-body { display: grid; gap: 12px; }
 .search input {
   width: 100%; padding: 9px 30px 9px 11px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--bg); color: var(--fg); font: 14px var(--sans);
@@ -161,6 +187,14 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
   padding: 6px 10px; font-size: 12.5px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12);
 }
 .map-tools button:hover { border-color: var(--accent); }
+.map-tools button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+.loc-dot {
+  display: block; width: 18px; height: 18px; border-radius: 4px;
+  background: #4285f4; border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgba(66, 133, 244, .3), 0 1px 4px rgba(0,0,0,.35);
+  transform: rotate(45deg);
+}
 
 .pin {
   display: block; width: 14px; height: 14px; border-radius: 50%;
@@ -192,9 +226,14 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
     transition: transform .22s ease;
   }
   #panel.collapsed { transform: translateY(100%); }
-  .panel-head { padding: 14px 16px 10px; }
+  .panel-grab { display: flex; justify-content: center; padding: 10px 0 0; }
+  .panel-grab span { width: 36px; height: 4px; border-radius: 999px; background: var(--line); }
+  .panel-head { padding: 8px 16px 10px; cursor: pointer; }
+  .panel-close { display: inline-flex; }
   h1 { font-size: 18px; }
-  .controls { padding: 10px 16px; }
+  .controls { padding: 10px 16px; gap: 10px; }
+  .filters-bar { display: flex; }
+  .filters-body[hidden] { display: none; }
   .list-meta { padding-inline: 16px; }
   #open-panel {
     display: block; position: absolute; z-index: 1100; left: 50%; transform: translateX(-50%);
@@ -226,8 +265,16 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
 <body>
 <div id="app">
   <aside id="panel" aria-label="Places">
-    <div class="panel-head">
-      <p class="site">__SITE__</p>
+    <div class="panel-grab" id="panel-grab" aria-hidden="true"><span></span></div>
+    <div class="panel-head" id="panel-head">
+      <div class="panel-head-top">
+        <p class="site">__SITE__</p>
+        <button id="close-panel" type="button" class="panel-close" aria-label="Show map" title="Show map">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            <path d="M3 3l10 10M13 3 3 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
       <h1>__HEADING__</h1>
       <p class="lede" id="lede"></p>
     </div>
@@ -237,13 +284,22 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
         <input id="q" type="search" placeholder="Search a name, street or area" aria-label="Search places" autocomplete="off">
         <kbd>/</kbd>
       </div>
-      <nav class="cities" id="cities" aria-label="City"></nav>
-      <div class="filters" id="filters" aria-label="Category"></div>
-      <label class="toggle">
-        <input type="checkbox" id="precise-only">
-        <span>Only pins with a street address or venue</span>
-      </label>
-      <p class="key"><span class="k"></span>address or venue<span class="k ring"></span>neighbourhood only</p>
+      <div class="filters-bar">
+        <button id="filters-toggle" type="button" class="filters-toggle" aria-expanded="false" aria-controls="filters-body">
+          <span>Filters</span>
+          <span class="filters-chevron" aria-hidden="true"></span>
+        </button>
+        <span id="filters-summary" class="filters-summary"></span>
+      </div>
+      <div id="filters-body" class="filters-body">
+        <nav class="cities" id="cities" aria-label="City"></nav>
+        <div class="filters" id="filters" aria-label="Category"></div>
+        <label class="toggle">
+          <input type="checkbox" id="precise-only">
+          <span>Only pins with a street address or venue</span>
+        </label>
+        <p class="key"><span class="k"></span>address or venue<span class="k ring"></span>neighbourhood only</p>
+      </div>
     </div>
 
     <div class="list-meta"><span id="shown"></span><span id="approx-note"></span></div>
@@ -253,6 +309,7 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
   <div id="mapwrap">
     <div id="map"></div>
     <div class="map-tools">
+      <button id="locate-me" type="button" aria-pressed="false" title="Show your location">My location</button>
       <button id="fit-all" type="button">Fit the view</button>
     </div>
     <button id="open-panel" type="button" aria-controls="panel">Browse the list</button>
@@ -360,6 +417,7 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
     button.addEventListener("click", () => {
       state.city = city;
       cityButtons.forEach((other, key) => other.setAttribute("aria-pressed", String(key === city)));
+      updateFiltersSummary();
       render();
       zoomToCity(city);
     });
@@ -383,6 +441,7 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
       if (state.groups.has(group.key)) state.groups.delete(group.key);
       else state.groups.add(group.key);
       button.setAttribute("aria-pressed", String(state.groups.has(group.key)));
+      updateFiltersSummary();
       render();
     });
     filterNav.append(button);
@@ -390,8 +449,35 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
 
   document.getElementById("precise-only").addEventListener("change", event => {
     state.preciseOnly = event.target.checked;
+    updateFiltersSummary();
     render();
   });
+
+  const filtersToggle = document.getElementById("filters-toggle");
+  const filtersBody = document.getElementById("filters-body");
+  const filtersSummary = document.getElementById("filters-summary");
+
+  function updateFiltersSummary() {
+    const parts = [];
+    parts.push(state.city === "All" ? "All cities" : (SHORT_CITY[state.city] || state.city));
+    if (state.groups.size === GROUPS.length) parts.push("All categories");
+    else if (state.groups.size === 0) parts.push("No categories");
+    else parts.push([...state.groups].map(key => GROUPS.find(group => group.key === key).label).join(", "));
+    if (state.preciseOnly) parts.push("Precise only");
+    filtersSummary.textContent = parts.join(" · ");
+  }
+
+  function setFiltersOpen(open) {
+    filtersToggle.setAttribute("aria-expanded", String(open));
+    filtersBody.hidden = !open;
+  }
+
+  filtersToggle.addEventListener("click", () => {
+    setFiltersOpen(filtersToggle.getAttribute("aria-expanded") !== "true");
+  });
+
+  updateFiltersSummary();
+  if (window.matchMedia("(max-width: 780px)").matches) setFiltersOpen(false);
 
   /* ---------- search ---------- */
 
@@ -439,8 +525,12 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
     ? "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
     : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
   // Esri's cached tiles need no key and no referer, so the page works from file://.
+  // Cap native tiles at z17 (reliable across all cities in this map) and let
+  // Leaflet scale them for deeper zooms, avoiding Esri's "map data not available"
+  // placeholder tiles at higher levels in some areas (e.g. Phu Quoc).
   function addBasemap(dark) {
     return L.tileLayer(basemapUrl(dark), {
+      maxNativeZoom: 17,
       maxZoom: 19,
       attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
@@ -459,6 +549,109 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
   }).addTo(map);
   const markers = new Map();
   let activePlace = null;
+
+  /* ---------- current location ---------- */
+
+  const locateButton = document.getElementById("locate-me");
+  let locationWatch = null;
+  let locationMarker = null;
+  let locationAccuracy = null;
+  let hasCenteredOnLocation = false;
+
+  function stopTrackingLocation() {
+    if (locationWatch !== null) {
+      navigator.geolocation.clearWatch(locationWatch);
+      locationWatch = null;
+    }
+    if (locationMarker) { map.removeLayer(locationMarker); locationMarker = null; }
+    if (locationAccuracy) { map.removeLayer(locationAccuracy); locationAccuracy = null; }
+    hasCenteredOnLocation = false;
+    locateButton.setAttribute("aria-pressed", "false");
+    locateButton.textContent = "My location";
+    locateButton.title = "Show your location";
+  }
+
+  function locationError(error) {
+    // Timeouts/unavailable can happen transiently while watchPosition is active.
+    if (locationWatch !== null && error && error.code !== error.PERMISSION_DENIED) {
+      locateButton.textContent = "Tracking";
+      locateButton.title = "Waiting for your location";
+      return;
+    }
+    stopTrackingLocation();
+    let message = "Could not get your location.";
+    if (error && error.code === error.PERMISSION_DENIED) {
+      message = "Location access was denied. Allow location access in your browser to use this.";
+    } else if (error && error.code === error.POSITION_UNAVAILABLE) {
+      message = "Your location is unavailable right now.";
+    } else if (error && error.code === error.TIMEOUT) {
+      message = "Getting your location took too long.";
+    } else if (!window.isSecureContext) {
+      message = "Location only works on HTTPS or localhost.";
+    }
+    window.alert(message);
+  }
+
+  function showLocation(position) {
+    const lat = position.coords.latitude;
+    const lon = position.coords.longitude;
+    const accuracy = Math.max(position.coords.accuracy || 0, 0);
+    const latlng = [lat, lon];
+
+    if (!locationMarker) {
+      locationMarker = L.marker(latlng, {
+        icon: L.divIcon({ className: "loc-wrap", html: '<span class="loc-dot"></span>', iconSize: [20, 20], iconAnchor: [10, 10] }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 1000,
+        title: "Your location"
+      }).addTo(map);
+    } else {
+      locationMarker.setLatLng(latlng);
+    }
+
+    if (!locationAccuracy) {
+      locationAccuracy = L.circle(latlng, {
+        radius: accuracy,
+        color: "#2d7ff9",
+        weight: 1,
+        opacity: 0.35,
+        fillColor: "#2d7ff9",
+        fillOpacity: 0.12,
+        interactive: false
+      }).addTo(map);
+    } else {
+      locationAccuracy.setLatLng(latlng);
+      locationAccuracy.setRadius(accuracy);
+    }
+
+    locateButton.textContent = "Tracking";
+    locateButton.title = "Stop tracking your location";
+
+    if (!hasCenteredOnLocation) {
+      hasCenteredOnLocation = true;
+      map.flyTo(latlng, Math.max(map.getZoom(), 16), { duration: 0.6 });
+    }
+  }
+
+  locateButton.addEventListener("click", () => {
+    if (locationWatch !== null) {
+      stopTrackingLocation();
+      return;
+    }
+    if (!("geolocation" in navigator)) {
+      window.alert("This browser does not support location.");
+      return;
+    }
+    locateButton.setAttribute("aria-pressed", "true");
+    locateButton.textContent = "Locating…";
+    locateButton.title = "Getting your location";
+    locationWatch = navigator.geolocation.watchPosition(showLocation, locationError, {
+      enableHighAccuracy: true,
+      maximumAge: 10000,
+      timeout: 15000
+    });
+  });
 
   const escapeHtml = value => String(value).replace(/[&<>"']/g,
     ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -632,14 +825,49 @@ h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 600; }
   /* ---------- panel behaviour ---------- */
 
   const panel = document.getElementById("panel");
+  const panelHead = document.getElementById("panel-head");
+  const panelGrab = document.getElementById("panel-grab");
   const openPanel = document.getElementById("open-panel");
+  const closePanel = document.getElementById("close-panel");
+  const narrow = window.matchMedia("(max-width: 780px)");
 
   function collapsePanel(collapsed) {
     panel.classList.toggle("collapsed", collapsed);
     openPanel.hidden = !collapsed;
+    closePanel.setAttribute("aria-expanded", String(!collapsed));
   }
-  openPanel.addEventListener("click", () => collapsePanel(false));
-  if (window.matchMedia("(max-width: 780px)").matches) collapsePanel(true);
+  openPanel.addEventListener("click", () => {
+    if (narrow.matches) setFiltersOpen(false);
+    collapsePanel(false);
+  });
+  closePanel.addEventListener("click", event => { event.stopPropagation(); collapsePanel(true); });
+  panelHead.addEventListener("click", event => {
+    if (!narrow.matches || panel.classList.contains("collapsed")) return;
+    if (event.target.closest("button, a, input, label")) return;
+    collapsePanel(true);
+  });
+  panelGrab.addEventListener("click", () => {
+    if (!narrow.matches || panel.classList.contains("collapsed")) return;
+    collapsePanel(true);
+  });
+
+  let touchStartY = null;
+  function startPanelSwipe(event) {
+    if (!narrow.matches || panel.classList.contains("collapsed")) return;
+    touchStartY = event.touches[0].clientY;
+  }
+  function endPanelSwipe(event) {
+    if (touchStartY === null) return;
+    const deltaY = event.changedTouches[0].clientY - touchStartY;
+    touchStartY = null;
+    if (deltaY > 40) collapsePanel(true);
+  }
+  panelHead.addEventListener("touchstart", startPanelSwipe, { passive: true });
+  panelHead.addEventListener("touchend", endPanelSwipe, { passive: true });
+  panelGrab.addEventListener("touchstart", startPanelSwipe, { passive: true });
+  panelGrab.addEventListener("touchend", endPanelSwipe, { passive: true });
+
+  if (narrow.matches) collapsePanel(true);
 
   function zoomToCity(city) {
     if (city === UNMAPPED) return;
